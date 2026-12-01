@@ -10,6 +10,9 @@ import { stagePalette } from "@/lib/stage-palette";
 
 const FONT = '"Noto Sans KR", sans-serif';
 const DOW_MON = ["월", "화", "수", "목", "금", "토", "일"];
+// 공지 이미지에 함께 싣는 연습실 이용 규칙 (안내만 — 앱에서 막지는 않는다)
+const RULES = ["1주당 2회 예약 가능 (평일 1회 · 주말 1회)", "22시 이후 콘솔 사용 금지"];
+const RULE_H = 28;
 
 /** 카톡 공지용 PNG — 기투 테마(다크+앰버). 기간이 칠해진 주 단위 달력 포함 */
 function drawOpenPng(open: { from: string; until: string }) {
@@ -32,7 +35,9 @@ function drawOpenPng(open: { from: string; until: string }) {
   const cell = (W - M * 2) / 7;
   const CELL_H = 52;
   const gridTop = 214;
-  const H = gridTop + 28 + weeks * CELL_H + 84;
+  const rulesTop = gridTop + 28 + weeks * CELL_H + 20; // 달력 아래 규칙 칸
+  const rulesH = RULES.length * RULE_H + 20;
+  const H = rulesTop + rulesH + 84;
 
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
@@ -91,6 +96,24 @@ function drawOpenPng(open: { from: string; until: string }) {
   ctx.fillStyle = dim;
   ctx.font = `13px ${FONT}`;
   ctx.fillText("앱 > 연습실 예약에서 날짜를 눌러 예약하세요", W / 2, H - 44);
+
+  // 이용 규칙 — 면 카드에 한 줄씩, 앞에 앰버 점
+  ctx.fillStyle = P.head;
+  ctx.beginPath();
+  ctx.roundRect(M, rulesTop, W - M * 2, rulesH, 10);
+  ctx.fill();
+  ctx.textAlign = "left";
+  ctx.font = `700 15px ${FONT}`;
+  RULES.forEach((r, i) => {
+    const y = rulesTop + 10 + RULE_H * i + RULE_H / 2;
+    ctx.fillStyle = blue;
+    ctx.beginPath();
+    ctx.arc(M + 20, y, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = text;
+    ctx.fillText(r, M + 34, y);
+  });
+  ctx.textAlign = "center";
 
   canvas.toBlob(async (blob) => {
     if (!blob) return;
