@@ -1,4 +1,5 @@
-import { getMembers, getTeams } from "@/lib/db";
+import { getMembers, getTeams, getReservationOpen } from "@/lib/db";
+import ReservationOpenCard from "@/components/ReservationOpenCard";
 import { getSession } from "@/lib/session";
 import { can } from "@/lib/roles";
 import { PARTS, partRank } from "@/lib/parts";
@@ -9,6 +10,9 @@ export const dynamic = "force-dynamic";
 
 export default async function MembersPage() {
   const [session, members, teams] = await Promise.all([getSession(), getMembers(), getTeams()]);
+  // 오픈 카드는 운영진에게만 — 일반 회원은 조회하지 않는다
+  const canOpen = can.manageReservations(session?.role);
+  const resvOpen = canOpen ? await getReservationOpen() : null;
   const approved = members.filter((m) => m.approved);
   const pending = members.length - approved.length;
   const staff = approved.filter((m) => m.role !== "member").length;
@@ -52,6 +56,9 @@ export default async function MembersPage() {
           )}
         </p>
       </div>
+      {canOpen && (
+        <ReservationOpenCard key={resvOpen ? `${resvOpen.from}~${resvOpen.until}` : "none"} open={resvOpen} />
+      )}
       {/* 명단(이름·연락처 포함)은 운영진에게만 전달 — 클라이언트 렌더 가드만으로는
           RSC 페이로드(페이지 소스)에 전체 개인정보가 실려 나간다 */}
       <MemberList initial={can.manageMembers(session?.role) ? members : []} teams={teams} />

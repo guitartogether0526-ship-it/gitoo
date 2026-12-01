@@ -6,6 +6,7 @@ import { getAllMembers } from "./member-store";
 import { unstable_cache } from "next/cache";
 import { DEFAULT_SOUND_GUIDE, normalizeSoundGuideLoose, type SoundGuideData } from "./sound-guide-data";
 import { isCueId, normalizeCuesheetLoose, type Cuesheet } from "./cuesheet";
+import { isYmd, type ReservationOpen } from "./reservation-open";
 
 /**
  * 데이터 접근 계층 (Data Access Layer).
@@ -181,6 +182,20 @@ export async function getSchedule(ym: string): Promise<{ rows: ScheduleRow[]; up
     .filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
     .map((r) => ({ date: String(r.date ?? ""), topic: String(r.topic ?? ""), detail: String(r.detail ?? "") }));
   return { rows, updatedAt: data.updated_at ?? null };
+}
+
+/** 합주 예약 오픈 기간. app_settings key='reservation_open'. 미설정·오류면 null(제한 없음). */
+export async function getReservationOpen(): Promise<ReservationOpen> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return null;
+  const { data, error } = await sb
+    .from("app_settings")
+    .select("value")
+    .eq("key", "reservation_open")
+    .maybeSingle();
+  if (error) console.error("[db] 예약 오픈 기간 조회 실패 — 제한 없이 표시:", error.message);
+  const v = (data?.value ?? null) as { from?: unknown; until?: unknown } | null;
+  return v && isYmd(v.from) && isYmd(v.until) ? { from: v.from, until: v.until } : null;
 }
 
 /** 큐시트 목록(운영진 · 공연 음향 기록). app_settings key='cuesheet:<uuid>'. 날짜 내림차순. */

@@ -6,8 +6,10 @@ import type { Reservation } from "@/lib/types";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { can } from "@/lib/roles";
-import { kstParts } from "@/lib/date";
+import { kstParts, koDateLabel } from "@/lib/date";
+import { isResvOpen, type ReservationOpen } from "@/lib/reservation-open";
 import { sendReservationPush } from "@/lib/push-actions";
+import { fetchReservationOpen } from "@/lib/schedule-actions";
 import { useRefreshHold } from "@/lib/refresh-hold";
 import { useSyncedState } from "@/lib/use-synced-state";
 
@@ -111,13 +113,17 @@ const MAX_CHIPS = 3;
 export default function ReservationCalendar({
   initial,
   myTeamNames,
+  open,
 }: {
   initial: Reservation[];
   myTeamNames: string[];
+  open: ReservationOpen; // 운영진이 연 예약 기간 (null = 제한 없음)
 }) {
   const { user } = useAuth();
   const router = useRouter();
   const canManage = can.manageReservations(user?.role);
+  // 회원은 운영진이 연 기간(끝 날짜)까지만 새 예약 가능. 운영진은 항상 가능. 수정·취소는 막지 않는다.
+  const closedFor = (d: string) => !canManage && !isResvOpen(d, open);
   const myName = user?.name ?? "나";
   // 팀 배정 시 기본 예약자 = 첫 팀 (개인연습 체크 시에만 개인 이름)
   const defaultReserver = myTeamNames[0] ?? myName;
@@ -181,6 +187,9 @@ export default function ReservationCalendar({
     setBusy(true);
     try {
       await addReservationInner();
+    } catch {
+      // 기간 재확인(서버 액션)은 네트워크 오류 시 throw 한다
+      setTimeError("저장 요청이 실패했습니다. 네트워크를 확인해 주세요.");
     } finally {
       setBusy(false);
     }
@@ -188,6 +197,18 @@ export default function ReservationCalendar({
 
   const addReservationInner = async () => {
     setTimeError("");
+    // ponytail: 화면에서만 막는다 — reservations 는 anon 키로 누구나 쓰는 테이블(public_all)이라 원래 신뢰 모델이 같다.
+    // 우회가 문제 되면 Supabase Auth 도입 후 DB 트리거로 app_settings.reservation_open 을 검사할 것.
+    if (closedFor(selected)) {
+      setTimeError("아직 예약이 열리지 않은 날짜입니다.");
+      return;
+    }
+    // 화면의 기간은 페이지를 연 시점 값 — 그 사이 운영진이 바꿨을 수 있어 저장 직전 최신값으로 재확인
+    if (!canManage && !isResvOpen(selected, await fetchReservationOpen())) {
+      setTimeError("예약 가능 기간이 바뀌었습니다. 화면을 새로 불러옵니다.");
+      router.refresh();
+      return;
+    }
     const range: [number, number] = [startMin, endMin];
     if (!isMulti) {
       // 당일 예약: 시간 유효성 + 겹침 검사 (MT는 기간 예약이라 시간 검사 없음)
@@ -366,6 +387,12 @@ export default function ReservationCalendar({
 
   return (
     <>
+      {open && (
+        <p className="resv-open-note">
+          합주 예약 가능 기간 <strong>~ {koDateLabel(open.until)}</strong>
+          {canManage && " · 운영진은 기간과 무관하게 예약 가능"}
+        </p>
+      )}
       <div className="card">
         <div className="cal-head">
           <button className="cal-nav" onClick={() => move(-1)} aria-label="이전 달">
@@ -398,6 +425,7 @@ export default function ReservationCalendar({
               dow === 0 ? "sun" : "",
               dateStr === todayStr ? "today" : "",
               dateStr === selected ? "selected" : "",
+              closedFor(dateStr) ? "closed" : "",
             ]
               .filter(Boolean)
               .join(" ");
@@ -504,6 +532,14 @@ export default function ReservationCalendar({
       </div>
 
       <div className="section-title">{selectedLabel} 예약 등록</div>
+      {open && closedFor(selected) ? (
+        <div className="card">
+          <p className="dim" style={{ fontSize: 13, margin: 0 }}>
+            아직 예약이 열리지 않은 날짜입니다. 지금은 {koDateLabel(open.until)}까지 예약할 수 있어요.
+            다음 기간은 운영진 오픈 공지 후 예약할 수 있습니다.
+          </p>
+        </div>
+      ) : (
       <div className="card">
         <div className="form-grid">
           {isMulti ? (
@@ -571,6 +607,7 @@ export default function ReservationCalendar({
           </button>
         </div>
       </div>
+      )}
 
       <p className="dim" style={{ fontSize: 12, textAlign: "center", marginTop: 8 }}>
         날짜를 누르면 그날 예약 현황과 등록 폼이 아래에 나옵니다.
