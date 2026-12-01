@@ -108,8 +108,14 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
   ctx.fillText(text, x, y);
 }
 
-export function downloadCuePng(opts: { title: string; date: string; team: string; cue: TeamCue }) {
-  const { title, date, team, cue } = opts;
+type MasterCell = { label: string; kind: "knob" | "fader" | "text"; v: string; center?: string };
+
+const SIDE_W = 360; // 가로 배치의 오른쪽 칸(마스터·이펙터) 폭
+const GAP = 24;
+
+/** landscape: 태블릿 가로용 — 채널 표는 왼쪽, 마스터·개인 이펙터는 오른쪽 칸에 쌓는다 */
+export function downloadCuePng(opts: { title: string; date: string; team: string; cue: TeamCue; landscape?: boolean }) {
+  const { title, date, team, cue, landscape = false } = opts;
   const font = getComputedStyle(document.body).fontFamily || "sans-serif";
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
@@ -117,16 +123,25 @@ export function downloadCuePng(opts: { title: string; date: string; team: string
 
   const n = cue.ch.length;
   const tableW = LABEL_W + COL_W * n;
-  const W = tableW + M * 2;
   const rowH = CH_COLS.map((c) => (c.options === "toggle" ? MUTE_H : c.options === FADER ? FADER_H : KNOB_H));
   const chH = HEAD_H + rowH.reduce((a, b) => a + b, 0);
-  const masterColW = tableW / (MASTER_COLS.length + 1);
-  const masterH = HEAD_H + FADER_H;
+  const cells: MasterCell[] = [
+    ...MASTER_COLS.map((c) => ({ label: c.label, kind: c.options === FADER ? ("fader" as const) : ("knob" as const), v: cue.master[c.key], center: c.center })),
+    { label: "FX 프리셋", kind: "text", v: cue.master.fxPreset },
+  ];
+  // 세로: 한 줄에 전부. 가로: 좁은 칸이라 노브 / 페이더 / 프리셋 세 줄로
+  const masterRows = landscape ? (["knob", "fader", "text"] as const).map((k) => cells.filter((c) => c.kind === k)) : [cells];
+  const bodyH = (row: MasterCell[]) => (row.some((c) => c.kind === "fader") ? FADER_H : KNOB_H);
+  const masterH = masterRows.reduce((a, row) => a + HEAD_H + bodyH(row), 0);
   const fx = cue.fx.filter((f) => f.part || f.gear || f.vol || f.memo);
   const fxH = fx.length ? HEAD_H + fx.length * 36 : 0;
   const SEC = 34; // 섹션 제목 높이
   const top = 96;
-  const H = top + SEC + chH + 24 + SEC + masterH + (fx.length ? 24 + SEC + fxH : 0) + M;
+  const sideW = landscape ? SIDE_W : tableW; // 마스터·이펙터 표 폭
+  const chBlock = SEC + chH;
+  const sideBlock = SEC + masterH + (fx.length ? 24 + SEC + fxH : 0);
+  const W = M * 2 + tableW + (landscape ? GAP + SIDE_W : 0);
+  const H = top + (landscape ? Math.max(chBlock, sideBlock) : chBlock + 24 + sideBlock) + M;
 
   canvas.width = W * S;
   canvas.height = H * S;
@@ -144,11 +159,11 @@ export function downloadCuePng(opts: { title: string; date: string; team: string
   ctx.font = `500 15px ${font}`;
   ctx.fillText(`${title} · ${date} · 큐시트`, M, 72);
 
-  const section = (label: string, y: number) => {
+  const section = (label: string, x: number, y: number) => {
     ctx.textAlign = "left";
     ctx.fillStyle = C.text;
     ctx.font = `800 16px ${font}`;
-    ctx.fillText(label, M, y + SEC / 2);
+    ctx.fillText(label, x, y + SEC / 2);
   };
   const grid = (x: number, y: number, colWs: number[], rowHs: number[]) => {
     const w = colWs.reduce((a, b) => a + b, 0);
@@ -196,7 +211,7 @@ export function downloadCuePng(opts: { title: string; date: string; team: string
 
   // 채널 — 채널이 위, 노브가 아래로
   let y = top;
-  section("채널", y);
+  section("채널", M, y);
   y += SEC;
   grid(M, y, [LABEL_W, ...cue.ch.map(() => COL_W)], [HEAD_H, ...rowH]);
   ctx.textAlign = "center";
@@ -228,41 +243,44 @@ export function downloadCuePng(opts: { title: string; date: string; team: string
     });
     ry += h;
   });
-  y += chH + 24;
+  // 마스터·이펙터 — 세로는 채널 표 아래, 가로는 오른쪽 칸
+  const sx = landscape ? M + tableW + GAP : M;
+  y = landscape ? top : y + chH + 24;
 
   // 마스터
-  section("마스터", y);
+  section("마스터", sx, y);
   y += SEC;
-  const mCols = [...MASTER_COLS.map(() => masterColW), masterColW];
-  grid(M, y, mCols, [HEAD_H, FADER_H]);
-  ctx.textAlign = "center";
-  [...MASTER_COLS.map((c) => c.label), "FX 프리셋"].forEach((l, i) => {
-    ctx.fillStyle = C.muted;
-    ctx.font = `700 12px ${font}`;
-    ctx.fillText(l, M + masterColW * (i + 0.5), y + HEAD_H / 2);
-  });
-  MASTER_COLS.forEach((c, i) => {
-    const cx = M + masterColW * (i + 0.5);
-    const v = cue.master[c.key];
-    if (c.options === FADER) faderCell(cx, y + HEAD_H, FADER_H, v);
-    else knobCell(cx, y + HEAD_H + (FADER_H - KNOB_H) / 2, KNOB_H, v, c.center);
-  });
-  const fxCx = M + masterColW * (MASTER_COLS.length + 0.5);
-  if (cue.master.fxPreset) {
-    ctx.fillStyle = C.text;
-    ctx.font = `800 16px ${font}`;
-    ctx.fillText(cue.master.fxPreset, fxCx, y + HEAD_H + FADER_H / 2);
-  } else dash(fxCx, y + HEAD_H + FADER_H / 2);
-  y += masterH + 24;
+  for (const row of masterRows) {
+    const cw = sideW / row.length;
+    const bh = bodyH(row);
+    grid(sx, y, row.map(() => cw), [HEAD_H, bh]);
+    ctx.textAlign = "center";
+    row.forEach((c, i) => {
+      const cx = sx + cw * (i + 0.5);
+      const by = y + HEAD_H;
+      ctx.fillStyle = C.muted;
+      ctx.font = `700 12px ${font}`;
+      ctx.fillText(c.label, cx, y + HEAD_H / 2);
+      if (c.kind === "fader") faderCell(cx, by, bh, c.v);
+      else if (c.kind === "knob") knobCell(cx, by + (bh - KNOB_H) / 2, KNOB_H, c.v, c.center);
+      else if (c.v) {
+        ctx.fillStyle = C.text;
+        fitText(ctx, c.v, cx, by + bh / 2, cw - 16, 16, font, 800);
+      } else dash(cx, by + bh / 2);
+    });
+    y += HEAD_H + bh;
+  }
+  y += 24;
 
   // 개인 이펙터 (입력된 줄만)
   if (fx.length) {
-    section("개인 이펙터", y);
+    section("개인 이펙터", sx, y);
     y += SEC;
-    const fw = [110, 240, 100];
-    const cols = [...fw, tableW - fw.reduce((a, b) => a + b, 0)];
-    grid(M, y, cols, [HEAD_H, ...fx.map(() => 36)]);
-    const xs = cols.map((_, i) => M + cols.slice(0, i).reduce((a, b) => a + b, 0));
+    const fw = landscape ? [64, 120, 56] : [110, 240, 100];
+    const cols = [...fw, sideW - fw.reduce((a, b) => a + b, 0)];
+    grid(sx, y, cols, [HEAD_H, ...fx.map(() => 36)]);
+    ctx.textAlign = "center"; // section()이 left 로 바꿔 둔다 — 안 돌리면 칸 가운데부터 그려져 넘친다
+    const xs = cols.map((_, i) => sx + cols.slice(0, i).reduce((a, b) => a + b, 0));
     ["파트", "장비", "볼륨", "메모"].forEach((h, i) => {
       ctx.fillStyle = C.muted;
       ctx.font = `700 12px ${font}`;
@@ -279,7 +297,7 @@ export function downloadCuePng(opts: { title: string; date: string; team: string
     if (!blob) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `큐시트_${date}_${team}.png`.replace(/[\\/:*?"<>|]/g, "_");
+    a.download = `큐시트_${date}_${team}${landscape ? "_가로" : ""}.png`.replace(/[\\/:*?"<>|]/g, "_");
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }, "image/png");

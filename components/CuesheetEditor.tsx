@@ -152,6 +152,9 @@ export default function CuesheetEditor({ id, initial, teams }: { id: string; ini
         <button className="btn amber btn-sm" onClick={() => downloadCuePng({ title, date, team: teams[idx].name, cue })}>
           {teams[idx].name} 이미지 저장
         </button>
+        <button className="btn btn-sm" onClick={() => downloadCuePng({ title, date, team: teams[idx].name, cue, landscape: true })}>
+          가로 이미지 (태블릿)
+        </button>
         {idx > 0 && (
           <button className="btn ghost btn-sm" onClick={copyPrev}>
             이전 팀({teams[idx - 1].name}) 값 복사
