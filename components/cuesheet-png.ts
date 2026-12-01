@@ -1,5 +1,6 @@
-// 큐시트 팀별 PNG — 화면 표와 같은 배치(채널이 위, 노브가 아래로)를 흰 배경으로 그린다. 인쇄·공유용.
+// 큐시트 팀별 PNG — 화면 표와 같은 배치(채널이 위, 노브가 아래로)를 기투 테마(다크+앰버)로 그린다. 공유·태블릿용.
 import { CH_COLS, FADER, FADER_MARKS, MASTER_COLS, faderPos, knobAngle, type TeamCue } from "@/lib/cuesheet";
+import { stagePalette, type StagePalette } from "@/lib/stage-palette";
 
 const S = 2; // 고해상도
 const M = 24;
@@ -9,21 +10,13 @@ const HEAD_H = 40;
 const KNOB_H = 64;
 const MUTE_H = 36;
 const FADER_H = 140;
-const C = {
-  text: "#1b1b1b",
-  muted: "#6b7480",
-  line: "#d5dbe3",
-  head: "#f2f4f7",
-  accent: "#e0972a",
-  tick: "#a7b0ba",
-  track: "#cfd5dc",
-  danger: "#d0452b",
-  dangerSoft: "#fbe7e2",
-};
+/** 큐시트 색 — 앱 테마 토큰에서. 눈금은 흐린 글자색, 트랙은 진한 테두리색 */
+const cueColors = (P: StagePalette) => ({ ...P, tick: P.dim, track: P.line });
+type CueColors = ReturnType<typeof cueColors>;
 
 const rad = (deg: number) => ((deg - 90) * Math.PI) / 180; // 12시=0 → 캔버스 각도
 
-function drawKnob(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, v: string, center?: string) {
+function drawKnob(ctx: CanvasRenderingContext2D, C: CueColors, cx: number, cy: number, size: number, v: string, center?: string) {
   const deg = knobAngle(v);
   const c = size / 2;
   const from = center ? 0 : -150;
@@ -51,7 +44,7 @@ function drawKnob(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: n
     ctx.arc(cx, cy, c * 0.62, rad(lo), rad(hi));
     ctx.stroke();
   }
-  ctx.fillStyle = "#f7f8fa";
+  ctx.fillStyle = C.head;
   ctx.strokeStyle = C.muted;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -69,7 +62,7 @@ function drawKnob(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: n
 }
 
 /** 페이더 — x: 트랙 중심, top~top+h. 왼쪽 눈금(0dB 굵게), 캡 */
-function drawFader(ctx: CanvasRenderingContext2D, x: number, top: number, h: number, v: string) {
+function drawFader(ctx: CanvasRenderingContext2D, C: CueColors, x: number, top: number, h: number, v: string) {
   const yOf = (p: number) => top + (1 - p) * h;
   for (const [m, p] of FADER_MARKS) {
     ctx.strokeStyle = m === "0" ? C.text : C.tick;
@@ -88,11 +81,11 @@ function drawFader(ctx: CanvasRenderingContext2D, x: number, top: number, h: num
   const pos = faderPos(v);
   if (pos == null) return;
   const y = yOf(pos);
-  ctx.fillStyle = "#3a4048";
+  ctx.fillStyle = C.muted; // 페이더 캡
   ctx.beginPath();
   ctx.roundRect(x - 9, y - 7, 18, 14, 2);
   ctx.fill();
-  ctx.strokeStyle = "#ffffff";
+  ctx.strokeStyle = C.bg;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(x - 7, y);
@@ -117,6 +110,7 @@ const GAP = 24;
 export function downloadCuePng(opts: { title: string; date: string; team: string; cue: TeamCue; landscape?: boolean }) {
   const { title, date, team, cue, landscape = false } = opts;
   const font = getComputedStyle(document.body).fontFamily || "sans-serif";
+  const C = cueColors(stagePalette());
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -146,7 +140,7 @@ export function downloadCuePng(opts: { title: string; date: string; team: string
   canvas.width = W * S;
   canvas.height = H * S;
   ctx.scale(S, S);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = "middle";
 
@@ -194,14 +188,14 @@ export function downloadCuePng(opts: { title: string; date: string; team: string
   };
   const knobCell = (cx: number, y: number, h: number, v: string, center?: string) => {
     if (!v) return dash(cx, y + h / 2);
-    drawKnob(ctx, cx, y + h / 2 - 7, 38, v, center);
+    drawKnob(ctx, C, cx, y + h / 2 - 7, 38, v, center);
     ctx.fillStyle = C.text;
     ctx.font = `700 12px ${font}`;
     ctx.fillText(v, cx, y + h - 9);
   };
   const faderCell = (cx: number, y: number, h: number, v: string) => {
     if (!v) return dash(cx, y + h / 2);
-    drawFader(ctx, cx - 4, y + 14, h - 28, v);
+    drawFader(ctx, C, cx - 4, y + 14, h - 28, v);
     ctx.textAlign = "left";
     ctx.fillStyle = C.text;
     ctx.font = `700 13px ${font}`;

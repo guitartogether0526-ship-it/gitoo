@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ScheduleRow } from "@/lib/db";
 import { saveSchedule } from "@/lib/schedule-actions";
+import { stagePalette } from "@/lib/stage-palette";
 import { useRefreshHold } from "@/lib/refresh-hold";
 
 const MAX_ROWS = 8;
@@ -44,7 +45,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string
   return lines;
 }
 
-/** 공지용 이미지 — 참고 이미지와 같은 흰 배경·파란 머리글 표 */
+/** 공지용 이미지 — 기투 테마(다크+앰버) 머리글 표 */
 function drawPng(ym: string, rows: ScheduleRow[]) {
   const [y, m] = ym.split("-").map(Number);
   const canvas = document.createElement("canvas");
@@ -59,10 +60,11 @@ function drawPng(ym: string, rows: ScheduleRow[]) {
   const HEAD_H = 34;
   const LINE = 20;
   const PAD = 14;
-  const blue = "#2f6fdf";
-  const blueSoft = "#e7effc";
-  const border = "#c9d6ea";
-  const text = "#1b1b1b";
+  const P = stagePalette();
+  const blue = P.accent; // 강조색 (변수명은 예전 파란 테마 그대로)
+  const blueSoft = P.accentSoft;
+  const border = P.line;
+  const text = P.text;
 
   // 행 높이 계산(내용 줄바꿈 기준) — 폰트 먼저 지정
   ctx.font = `14px ${FONT}`;
@@ -75,7 +77,7 @@ function drawPng(ym: string, rows: ScheduleRow[]) {
   canvas.width = W * S;
   canvas.height = H * S;
   ctx.scale(S, S);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = P.bg;
   ctx.fillRect(0, 0, W, H);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -88,7 +90,7 @@ function drawPng(ym: string, rows: ScheduleRow[]) {
   ctx.beginPath();
   ctx.roundRect((W - pillW) / 2, pillY, pillW, pillH, 6);
   ctx.fill();
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = P.onAccent;
   ctx.font = `700 14px ${FONT}`;
   ctx.fillText("기타투게더 정기모임", W / 2, pillY + pillH / 2);
   ctx.fillStyle = text;

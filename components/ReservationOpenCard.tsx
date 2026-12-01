@@ -6,19 +6,21 @@ import { saveReservationOpen } from "@/lib/schedule-actions";
 import { addDaysYmd, dowOf, suggestNextOpen, type ReservationOpen } from "@/lib/reservation-open";
 import { kstYmd, koDateLabel } from "@/lib/date";
 import { toast } from "@/components/Toaster";
+import { stagePalette } from "@/lib/stage-palette";
 
 const FONT = '"Noto Sans KR", sans-serif';
 const DOW_MON = ["월", "화", "수", "목", "금", "토", "일"];
 
-/** 카톡 공지용 PNG — 일정관리 이미지와 같은 흰 배경·파란 톤. 기간이 칠해진 주 단위 달력 포함 */
+/** 카톡 공지용 PNG — 기투 테마(다크+앰버). 기간이 칠해진 주 단위 달력 포함 */
 function drawOpenPng(open: { from: string; until: string }) {
   const S = 2;
   const W = 480;
   const M = 24;
-  const blue = "#2f6fdf";
-  const blueSoft = "#e7effc";
-  const text = "#1b1b1b";
-  const dim = "#9aa3b2";
+  const P = stagePalette();
+  const blue = P.accent; // 강조색 (변수명은 예전 파란 테마 그대로)
+  const blueSoft = P.accentSoft;
+  const text = P.text;
+  const dim = P.dim;
 
   // 달력: from 이 속한 주 월요일 ~ until 이 속한 주 일요일
   const start = addDaysYmd(open.from, -((dowOf(open.from) + 6) % 7));
@@ -38,7 +40,7 @@ function drawOpenPng(open: { from: string; until: string }) {
   canvas.width = W * S;
   canvas.height = H * S;
   ctx.scale(S, S);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = P.bg;
   ctx.fillRect(0, 0, W, H);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -49,7 +51,7 @@ function drawOpenPng(open: { from: string; until: string }) {
   ctx.beginPath();
   ctx.roundRect((W - pillW) / 2, 36, pillW, 30, 6);
   ctx.fill();
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = P.onAccent;
   ctx.font = `700 14px ${FONT}`;
   ctx.fillText("기타투게더 연습실", W / 2, 51);
   ctx.fillStyle = text;
@@ -65,7 +67,7 @@ function drawOpenPng(open: { from: string; until: string }) {
   // 요일 머리글
   ctx.font = `700 13px ${FONT}`;
   DOW_MON.forEach((d, i) => {
-    ctx.fillStyle = i === 6 ? "#d64545" : text;
+    ctx.fillStyle = i === 6 ? P.danger : text;
     ctx.fillText(d, M + cell * i + cell / 2, gridTop + 12);
   });
 
