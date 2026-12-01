@@ -702,12 +702,20 @@ body {
   border-color: var(--border-strong);
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
-/* 회원에게 아직 예약이 열리지 않은 날짜 — 눌러서 현황은 볼 수 있게 흐리게만 */
+/* 회원에게 아직 예약이 열리지 않은 날짜 — 흐리게 + 칸 전체에 X. 눌러서 현황은 볼 수 있다 */
 .cal-cell.closed {
-  opacity: 0.4;
+  opacity: 0.55;
 }
 .cal-cell.closed.selected {
-  opacity: 0.7;
+  opacity: 0.8;
+}
+.cal-cell.closed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --x: transparent calc(50% - 1px), var(--text-muted) 50%, transparent calc(50% + 1px);
+  background: linear-gradient(to top right, var(--x)), linear-gradient(to top left, var(--x));
 }
 /* 예약 가능 기간 안내 (달력 위 한 줄) */
 .resv-open-note {

@@ -430,7 +430,12 @@ export default function ReservationCalendar({
               .filter(Boolean)
               .join(" ");
             return (
-              <button key={dateStr} className={cls} onClick={() => setSelected(dateStr)}>
+              <button
+                key={dateStr}
+                className={cls}
+                title={closedFor(dateStr) ? "예약 불가" : undefined}
+                onClick={() => setSelected(dateStr)}
+              >
                 <span className="cal-day">{day}</span>
                 {dayRes.slice(0, MAX_CHIPS).map((r) => {
                   const cat = chipClassFor(r.purpose);
