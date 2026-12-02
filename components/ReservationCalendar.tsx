@@ -123,7 +123,9 @@ export default function ReservationCalendar({
   const router = useRouter();
   const canManage = can.manageReservations(user?.role);
   // 회원은 운영진이 연 기간(끝 날짜)까지만 새 예약 가능. 운영진은 항상 가능. 수정·취소는 막지 않는다.
-  const closedFor = (d: string) => !canManage && !isResvOpen(d, open);
+  // 표시(X)는 모두 같게, 막는 건 회원만
+  const notOpen = (d: string) => !isResvOpen(d, open);
+  const closedFor = (d: string) => !canManage && notOpen(d);
   const myName = user?.name ?? "나";
   // 팀 배정 시 기본 예약자 = 첫 팀 (개인연습 체크 시에만 개인 이름)
   const defaultReserver = myTeamNames[0] ?? myName;
@@ -425,7 +427,7 @@ export default function ReservationCalendar({
               dow === 0 ? "sun" : "",
               dateStr === todayStr ? "today" : "",
               dateStr === selected ? "selected" : "",
-              closedFor(dateStr) ? "closed" : "",
+              notOpen(dateStr) ? "closed" : "",
             ]
               .filter(Boolean)
               .join(" ");
@@ -433,7 +435,7 @@ export default function ReservationCalendar({
               <button
                 key={dateStr}
                 className={cls}
-                title={closedFor(dateStr) ? "예약 불가" : undefined}
+                title={notOpen(dateStr) ? (canManage ? "회원 예약 기간 외" : "예약 불가") : undefined}
                 onClick={() => setSelected(dateStr)}
               >
                 <span className="cal-day">{day}</span>
@@ -546,6 +548,11 @@ export default function ReservationCalendar({
         </div>
       ) : (
       <div className="card">
+        {canManage && notOpen(selected) && (
+          <p className="dim" style={{ fontSize: 13, margin: "0 0 12px" }}>
+            회원은 아직 예약할 수 없는 날짜입니다. 운영진은 예약할 수 있어요.
+          </p>
+        )}
         <div className="form-grid">
           {isMulti ? (
             // MT 등 기간 예약 — 시작일(선택 날짜) ~ 종료 날짜

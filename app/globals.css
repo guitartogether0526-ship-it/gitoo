@@ -702,7 +702,7 @@ body {
   border-color: var(--border-strong);
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
-/* 회원에게 아직 예약이 열리지 않은 날짜 — 흐리게 + 칸 전체에 X. 눌러서 현황은 볼 수 있다 */
+/* 아직 예약이 열리지 않은 날짜 — 모두에게 흐리게 + 칸 전체에 X (막는 건 회원만, 운영진은 예약 가능). 눌러서 현황은 볼 수 있다 */
 .cal-cell.closed {
   opacity: 0.55;
 }
